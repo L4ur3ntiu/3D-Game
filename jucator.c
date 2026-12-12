@@ -18,7 +18,7 @@ Jucator IncarcaJucator(void) {
 
     jucator.x = (LATIME_INITIALA - MARIME_CELULA) / 2.0f;
     jucator.y = (INALTIME_INITIALA - MARIME_CELULA) / 2.0f;
-    jucator.viteza = 200.0f;
+    jucator.viteza = 100.0f;
 
     return jucator;
 }
