@@ -1,122 +1,80 @@
 #include "raylib.h"
-#include "config.h"
-#include "harta.h"
-#include "jucator.h"
-#include "inventar.h"
 #include <stdlib.h>
-#include <time.h>
-
-typedef enum {
-    STARE_MENIU_PRINCIPAL,
-    STARE_JOC,
-    STARE_PAUZA
-} StareJoc;
-
-static void DeseneazaTextCentrat(const char *text, int y, int marime, Color culoare) {
-    int latimeText = MeasureText(text, marime);
-    DrawText(text, (LATIME_INITIALA - latimeText) / 2, y, marime, culoare);
-}
-
-static void DeseneazaMeniu(StareJoc stare) {
-    DrawRectangle(0, 0, LATIME_INITIALA, INALTIME_INITIALA, ColorAlpha(BLACK, 0.58f));
-
-    if (stare == STARE_MENIU_PRINCIPAL) {
-        DeseneazaTextCentrat("ISLAND", 205, 48, WHITE);
-        DeseneazaTextCentrat("Apasa ENTER pentru a incepe", 295, 20, WHITE);
-        DeseneazaTextCentrat("WASD - Miscare", 345, 16, LIGHTGRAY);
-        DeseneazaTextCentrat("ESC - Pauza", 370, 16, LIGHTGRAY);
-    } else {
-        DeseneazaTextCentrat("PAUZA", 220, 40, WHITE);
-        DeseneazaTextCentrat("ENTER sau ESC - Continua", 290, 20, WHITE);
-        DeseneazaTextCentrat("M - Meniu principal", 325, 20, WHITE);
-    }
+#include <math.h>
+void CopaciRandom(Vector3 copaci[15]){
+    for(int i=0;i<15;i++)
+                {
+                    copaci[i].x=(float)GetRandomValue(-20.0f,20.0f);
+                    copaci[i].y=0.0f;
+                    copaci[i].z=(float)GetRandomValue(-20.0f,20.0f);
+                    if(i>0){
+                        if((copaci[i-1].x==copaci[i].x &&copaci[i-1].z==copaci[i].z)||
+                            (fabs(copaci[i-1].x-copaci[i].x)<2.0f&&
+                            fabs(copaci[i-1].z-copaci[i].z)<2.0f)) {
+                            copaci[i].x=(float)GetRandomValue(-20.0f,20.0f);
+                            copaci[i].z=(float)GetRandomValue(-20.0f,20.0f);
+                        }
+                    }
+                }
 }
 
 int main(void) {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(LATIME_INITIALA, INALTIME_INITIALA, "Joc");
-    SetExitKey(KEY_NULL);
-    SetWindowMinSize(480, 360);
+    InitWindow(1600, 1000, "First Person 3D - WASD");
+    DisableCursor(); 
     SetTargetFPS(60);
 
-    Harta harta = IncarcaHarta();
-    Jucator jucator = IncarcaJucator();
-    srand((unsigned int)time(NULL));
-    SistemInventar inventar = InitializeazaInventar();
-    RenderTexture2D scena = LoadRenderTexture(LATIME_INITIALA, INALTIME_INITIALA);
-    SetTextureFilter(scena.texture, TEXTURE_FILTER_POINT);
-    StareJoc stare = STARE_MENIU_PRINCIPAL;
-    float timpJoc = 0.0f;
+    Camera3D camera = { 0 };
+    camera.position = (Vector3){ 0.0f, 1.5f, 5.0f };
+    camera.target   = (Vector3){ 0.0f, 1.5f, 0.0f };
+    camera.up       = (Vector3){ 0.0f, 1.0f, 0.0f };
+    camera.fovy     = 60.0f;
+    camera.projection = CAMERA_PERSPECTIVE;
 
+    Vector3 cubPos = { 0.0f, 1.0f, -5.0f };
+
+    Vector3 copaci[15] = {0};
+    CopaciRandom(copaci);
+
+    
+
+    float limit = 24.0f;
     while (!WindowShouldClose()) {
-        float timp = GetFrameTime();
+        
 
-        switch (stare) {
-            case STARE_MENIU_PRINCIPAL:
-                if (IsKeyPressed(KEY_ENTER)) {
-                    stare = STARE_JOC;
-                }
-                break;
-            case STARE_JOC:
-                if (IsKeyPressed(KEY_ESCAPE)) {
-                    stare = STARE_PAUZA;
-                } else {
-                    
-                    timpJoc += timp;
-                    ActualizeazaHarta(&harta, timp);
-                    ActualizeazaJucator(&jucator, timp);
+        Vector3 oldPos = camera.position;
+        Vector3 oldTarget = camera.target;
+        UpdateCamera(&camera, CAMERA_FIRST_PERSON);
+        if(camera.position.x > limit || camera.position.x < -limit || camera.position.z >limit||camera.position.z < -limit)
+        {
+            camera.position.x = oldPos.x;
+            camera.position.z = oldPos.z;
+            camera.target.x = oldTarget.x;
+            camera.target.z = oldTarget.z;
+        }
+        
 
-                    timpJoc += timp;
-                    ActualizeazaHarta(&harta, timp);
-                    ActualizeazaJucator(&jucator, timp);
-                    ActualizeazaInventar(&inventar, &jucator);
-                }
-                break;
-            case STARE_PAUZA:
-                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE)) {
-                    stare = STARE_JOC;
-                } else if (IsKeyPressed(KEY_M)) {
-                    stare = STARE_MENIU_PRINCIPAL;
-                }
-                break;
-        }
-
-      BeginTextureMode(scena);
-        ClearBackground(SKYBLUE);
-        DeseneazaHarta(&harta, timpJoc);
-        DeseneazaObiectePeJos(&inventar, &jucator);
-        DeseneazaJucator(&jucator);
-        if (stare == STARE_JOC) {
-            DeseneazaUIInventar(&inventar);
-        }
-        if (stare != STARE_JOC) {
-            DeseneazaMeniu(stare);
-        }
-        EndTextureMode();
+        
 
         BeginDrawing();
-        ClearBackground(BLACK);
+            ClearBackground(SKYBLUE);
+            DrawFPS(10,40);
 
-        float factorLatime = (float)GetScreenWidth() / LATIME_INITIALA;
-        float factorInaltime = (float)GetScreenHeight() / INALTIME_INITIALA;
-        float factorScalare = factorLatime < factorInaltime ? factorLatime : factorInaltime;
-        float latimeScena = LATIME_INITIALA * factorScalare;
-        float inaltimeScena = INALTIME_INITIALA * factorScalare;
+            BeginMode3D(camera);
+                DrawPlane((Vector3){0.0f, 0.0f, 0.0f}, (Vector2){50.0f, 50.0f}, DARKGREEN); // Deseneaza un plan verde
+                for(int i=0;i<15;i++)
+                {
+                    DrawCube(copaci[i], 1.0f, 5.0f, 1.0f, BROWN);
+                    DrawCubeWires(copaci[i], 1.0f, 5.0f, 1.0f, DARKBROWN);
+                }
 
-        Rectangle sursaScena = { 0, 0, (float)scena.texture.width, -(float)scena.texture.height };
-        Rectangle destinatieScena = {
-            (GetScreenWidth() - latimeScena) / 2.0f,
-            (GetScreenHeight() - inaltimeScena) / 2.0f,
-            latimeScena,
-            inaltimeScena
-        };
-        DrawTexturePro(scena.texture, sursaScena, destinatieScena, (Vector2){ 0, 0 }, 0, WHITE);
+                DrawCube(cubPos, 2.0f, 2.0f, 2.0f, GOLD);
+                DrawCubeWires(cubPos, 2.0f, 2.0f, 2.0f, ORANGE);
+            EndMode3D();
+
+            DrawText("WASD - Miscare | Mouse - Privire | ESC - Iesire", 20, 20, 20, DARKGRAY);
         EndDrawing();
     }
 
-    UnloadRenderTexture(scena);
-    DescarcaJucator(&jucator);
-    DescarcaHarta(&harta);
     CloseWindow();
     return 0;
 }
